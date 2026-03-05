@@ -787,19 +787,26 @@ function Search.blocking_search(force, state, target_item, surface_list, type_li
     if state.entities then
       local target_entity_names = get_target_entity_names(target_item)
       if target_entity_names then
+        -- Fixed search for resource entities
+        local resource_entities = surface.find_entities_filtered{
+          name = target_entity_names,
+          type = "resource",
+        }
+        for _, entity in pairs(resource_entities) do
+          local amount = SearchResults.add_entity_resource(entity, surface_data.entities)
+          SearchResults.add_surface_statistics("resource_count", amount, surface_statistics)
+        end
+
+        -- Continue to search non-resource entities
         entities = surface.find_entities_filtered{
           name = target_entity_names,
           quality = target_quality ~= "any" and target_quality or nil,
           force = { force, "neutral" },
         }
+
         for _, entity in pairs(entities) do
-          if entity.type == "resource" then
-            local amount = SearchResults.add_entity_resource(entity, surface_data.entities)
-            SearchResults.add_surface_statistics("resource_count", amount, surface_statistics)
-          else
-            SearchResults.add_entity(entity, surface_data.entities)
-            SearchResults.add_surface_statistics("entity_count", 1, surface_statistics)
-          end
+          SearchResults.add_entity(entity, surface_data.entities)
+          SearchResults.add_surface_statistics("entity_count", 1, surface_statistics)
         end
       end
     end
@@ -962,6 +969,21 @@ function on_tick()
     if state.entities then
       local target_entity_names = get_target_entity_names(target_item)
       if target_entity_names then
+        -- Fixed search for resource entities
+        local resource_entities = current_surface.find_entities_filtered{
+          area = chunk_area,
+          name = target_entity_names,
+          type = "resource",
+        }
+
+        for _, entity in pairs(resource_entities) do
+          if math2d.bounding_box.contains_point(chunk_area, entity.position) then
+            local amount = SearchResults.add_entity_resource(entity, surface_data.entities)
+            SearchResults.add_surface_statistics("resource_count", amount, surface_statistics)
+          end
+        end
+
+        -- Continue to search non-resource entities
         entities = current_surface.find_entities_filtered{
           area = chunk_area,
           name = target_entity_names,
@@ -970,13 +992,8 @@ function on_tick()
         }
         for _, entity in pairs(entities) do
           if math2d.bounding_box.contains_point(chunk_area, entity.position) then
-            if entity.type == "resource" then
-              local amount = SearchResults.add_entity_resource(entity, surface_data.entities)
-              SearchResults.add_surface_statistics("resource_count", amount, surface_statistics)
-            else
-              SearchResults.add_entity(entity, surface_data.entities)
-              SearchResults.add_surface_statistics("entity_count", 1, surface_statistics)
-            end
+            SearchResults.add_entity(entity, surface_data.entities)
+            SearchResults.add_surface_statistics("entity_count", 1, surface_statistics)
           end
         end
       end
